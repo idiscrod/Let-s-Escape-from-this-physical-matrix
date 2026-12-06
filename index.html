@@ -8,8 +8,7 @@
 <style>
   :root {
     --btn-scale: 1;
-    --joy-size: 132px; 
-		
+    --joy-size: 132px;
     --knob-size: 50px;
     --atk-size: 92px;
     --dash-size: 64px;
@@ -66,12 +65,65 @@
   }
   #title-glow-img {
     opacity: 0.35;
-    transition: opacity 0.2s ease, filter 0.2s ease;
+    transition: opacity 0.22s ease, filter 0.22s ease, transform 0.22s ease;
     filter: brightness(1.05);
   }
   #title-screen.sword-active #title-glow-img {
     opacity: 1;
     filter: brightness(1.35) drop-shadow(0 0 18px rgba(255, 255, 255, 0.85));
+  }
+
+  /* แสงออร่าที่แผ่ขยายออกจากใบดาบตอนกดเข้าเกม */
+  #sword-flare {
+    position: fixed;
+    left: 42%;
+    top: 72%;
+    width: 36px;
+    height: 36px;
+    transform: translate(-50%, -50%) scale(0.2);
+    border-radius: 999px;
+    background: radial-gradient(circle, #ffffff 0%, rgba(254, 249, 195, 0.9) 35%, rgba(250, 204, 21, 0.35) 65%, transparent 80%);
+    box-shadow: 0 0 40px #ffffff, 0 0 90px #fef08a;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 44;
+  }
+  #title-screen.charging #title-glow-img {
+    opacity: 1;
+    filter: brightness(1.9) contrast(1.15);
+    transition: filter 0.7s ease-in, opacity 0.2s ease;
+  }
+  #title-screen.charging #sword-flare {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(26);
+    transition: transform 0.75s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.75s ease-in;
+  }
+  #title-screen.charging #sword-start-btn,
+  #title-screen.charging #lobby-drawer-toggle,
+  #title-screen.charging #lobby-panel {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+
+  /* แสงแฟลชสว่างจ้าปิดฉากก่อนเข้าเกม */
+  #screen-flash {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+    background: radial-gradient(circle at 42% 72%, rgba(255,255,255,0.98) 0%, rgba(254,249,195,0.92) 45%, rgba(255,255,255,1) 100%);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.38s ease;
+  }
+  #screen-flash.active {
+    display: block;
+    opacity: 1;
+  }
+  #screen-flash.fade-out {
+    opacity: 0;
+    transition: opacity 0.45s ease-out;
   }
 
   /* ปุ่มกดตรงกลาง-ปลายดาบที่กำลังส่องแสง */
@@ -93,7 +145,7 @@
     align-items: center;
     justify-content: center;
     box-shadow: 0 0 24px rgba(255, 255, 255, 0.35);
-    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease, opacity 0.25s ease;
   }
   #sword-start-btn:hover, #sword-start-btn:active {
     transform: translate(-50%, -50%) rotate(-38deg) scale(1.08);
@@ -129,6 +181,7 @@
     font-size: 12.5px;
     font-weight: bold;
     cursor: pointer;
+    transition: opacity 0.25s ease;
   }
   #lobby-panel {
     display: none;
@@ -145,6 +198,7 @@
     z-index: 47;
     box-shadow: 0 14px 36px rgba(0,0,0,0.75);
     touch-action: pan-y;
+    transition: opacity 0.25s ease;
   }
   #lobby-panel.open { display: block; }
   .lobby-title { margin: 0; font-size: clamp(15px, 3.4vw, 18px); color: #38bdf8; }
@@ -230,6 +284,7 @@
 <body>
 
 <canvas id="simCanvas"></canvas>
+<div id="screen-flash"></div>
 
 <div id="hud">
   <div class="badge">HP: <span id="hp-txt" style="color:#4ade80;font-weight:bold;">100</span>/<span id="maxhp-txt">100</span> | <span id="wep-hud-txt" style="color:#38bdf8;font-weight:bold;">Ark (1x)</span></div><br>
@@ -251,13 +306,14 @@
 <div id="title-screen">
   <img id="title-bg-img" src="bg-normal.jpg" alt="Title Background" onerror="this.style.display='none'">
   <img id="title-glow-img" src="bg-glow.jpg" alt="Glowing Sword Overlay" onerror="this.style.display='none'">
+  <div id="sword-flare"></div>
 
-  <!-- กดที่ดาบส่องแสงเพื่อเข้าเกมทันที -->
+  <!-- กดที่ดาบส่องแสงเพื่อชาร์จแสงแล้วเข้าเกม -->
   <button id="sword-start-btn"
     onpointerenter="window.appSetSwordHover(true)"
     onpointerleave="window.appSetSwordHover(false)"
     onpointerdown="window.appSetSwordHover(true)"
-    onclick="window.appStartSim()">
+    onclick="window.appStartWithSwordCharge()">
     <span id="sword-start-label">⚔ กดที่ดาบเพื่อเข้าเกม</span>
   </button>
 
@@ -265,7 +321,7 @@
 
   <div id="lobby-panel">
     <h2 class="lobby-title">KINEMATICS & PARTICLE LAB</h2>
-    <p class="lobby-sub">กดที่ดาบส่องแสงเพื่อเริ่มเกมได้ทันที หรือปรับตัวเลือกด้านล่างก่อนเริ่ม</p>
+    <p class="lobby-sub">กดที่ดาบส่องแสงเพื่อให้แสงแผ่ออกมาก่อนเข้าเกม หรือปรับตัวเลือกด้านล่างก่อนเริ่ม</p>
 
     <div class="section-label">1. เลือกสกินตัวละครเอก (4 Skins)</div>
     <div class="skin-grid">
@@ -305,7 +361,7 @@
 
     <div class="lobby-actions">
       <button id="custom-btn" onclick="window.appOpenCustomControls()">ปรับปุ่ม เดิน/Dash/Attack</button>
-      <button id="start-sim-btn" onclick="window.appStartSim()">START SIMULATION</button>
+      <button id="start-sim-btn" onclick="window.appStartWithSwordCharge()">START SIMULATION</button>
     </div>
     <div id="boot-status">พร้อมเริ่มการจำลอง (v7.6 Anti-Zoom)</div>
   </div>
@@ -356,14 +412,13 @@
   <h2>SIMULATION TERMINATED</h2>
   <p id="final-stats">Sector 1 | Wave Reached: 1 | Nodes Cleared: 0</p>
   <div class="go-btns">
-    <button id="restart-btn" onclick="window.appStartSim()">RESTART LAB</button>
+    <button id="restart-btn" onclick="window.appStartWithSwordCharge()">RESTART LAB</button>
     <button id="go-lobby-btn" onclick="window.appOpenLobby()">LOBBY</button>
   </div>
 </div>
 
 <script>
 (function() {
-  // กันกดสองครั้งรัวๆ ซูม / pinch zoom / gesture บนมือถือและแท็บเล็ต
   let lastTouchEnd = 0;
   document.addEventListener('touchend', function(e) {
     const now = Date.now();
@@ -406,6 +461,7 @@
   let deviceScale = 1;
   let userButtonScale = 1;
   let isCustomizingPads = false;
+  let isChargingStart = false;
 
   const joyZone = document.getElementById('joy-zone');
   const joyKnob = document.getElementById('joy-knob');
@@ -492,10 +548,12 @@
   resize();
 
   window.appSetSwordHover = function(active) {
+    if (isChargingStart) return;
     document.getElementById('title-screen').classList.toggle('sword-active', !!active);
   };
 
   window.appTogglePanel = function() {
+    if (isChargingStart) return;
     document.getElementById('lobby-panel').classList.toggle('open');
   };
 
@@ -516,6 +574,7 @@
   };
 
   window.appOpenCustomControls = function() {
+    if (isChargingStart) return;
     isCustomizingPads = true;
     document.getElementById('title-screen').style.setProperty('display', 'none', 'important');
     document.getElementById('touch-controls').style.setProperty('display', 'block', 'important');
@@ -768,14 +827,75 @@
     applyPadPositions();
   }
 
+  function finishEnterGame() {
+    isChargingStart = false;
+    isCustomizingPads = false;
+    isInLobby = false;
+    const titleScreen = document.getElementById('title-screen');
+    const flash = document.getElementById('screen-flash');
+
+    titleScreen.classList.remove('charging', 'sword-active');
+    document.getElementById('lobby-panel').classList.remove('open');
+    document.getElementById('editor-bar').style.setProperty('display', 'none', 'important');
+    [joyZone, dashBtn, atkBtn].forEach(el => el.classList.remove('editing'));
+    titleScreen.style.setProperty('display', 'none', 'important');
+    document.getElementById('hud').style.setProperty('display', 'block', 'important');
+    document.getElementById('touch-controls').style.setProperty('display', 'block', 'important');
+    document.getElementById('lobby-btn').style.setProperty('display', 'inline-block', 'important');
+    document.getElementById('wep-switch-btn').style.setProperty('display', 'inline-block', 'important');
+    initGame();
+
+    if (flash) {
+      flash.classList.remove('fade-out');
+      flash.classList.add('active');
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          flash.classList.add('fade-out');
+          setTimeout(() => {
+            flash.classList.remove('active', 'fade-out');
+          }, 480);
+        });
+      });
+    }
+  }
+
+  window.appStartWithSwordCharge = function() {
+    if (isChargingStart) return;
+    const titleScreen = document.getElementById('title-screen');
+    if (!isInLobby || !titleScreen || titleScreen.style.display === 'none') {
+      finishEnterGame();
+      return;
+    }
+
+    isChargingStart = true;
+    titleScreen.classList.add('charging');
+
+    setTimeout(() => {
+      const flash = document.getElementById('screen-flash');
+      if (flash) {
+        flash.classList.remove('fade-out');
+        flash.classList.add('active');
+      }
+    }, 520);
+
+    setTimeout(() => {
+      finishEnterGame();
+    }, 820);
+  };
+
+  window.appStartSim = window.appStartWithSwordCharge;
+
   window.appOpenLobby = function() {
+    isChargingStart = false;
     isInLobby = true;
     isGameOver = false;
     isSelectingUpgrade = false;
     isCustomizingPads = false;
+    const titleScreen = document.getElementById('title-screen');
+    titleScreen.classList.remove('charging', 'sword-active');
     document.getElementById('editor-bar').style.setProperty('display', 'none', 'important');
     [joyZone, dashBtn, atkBtn].forEach(el => el.classList.remove('editing'));
-    document.getElementById('title-screen').style.setProperty('display', 'block', 'important');
+    titleScreen.style.setProperty('display', 'block', 'important');
     document.getElementById('hud').style.setProperty('display', 'none', 'important');
     document.getElementById('touch-controls').style.setProperty('display', 'none', 'important');
     document.getElementById('lobby-btn').style.setProperty('display', 'none', 'important');
@@ -783,20 +903,6 @@
     document.getElementById('gameover').style.setProperty('display', 'none', 'important');
     document.getElementById('upgrade-modal').style.setProperty('display', 'none', 'important');
     setStatus('กลับสู่หน้า Lobby แล้ว');
-  };
-
-  window.appStartSim = function() {
-    isCustomizingPads = false;
-    isInLobby = false;
-    document.getElementById('lobby-panel').classList.remove('open');
-    document.getElementById('editor-bar').style.setProperty('display', 'none', 'important');
-    [joyZone, dashBtn, atkBtn].forEach(el => el.classList.remove('editing'));
-    document.getElementById('title-screen').style.setProperty('display', 'none', 'important');
-    document.getElementById('hud').style.setProperty('display', 'block', 'important');
-    document.getElementById('touch-controls').style.setProperty('display', 'block', 'important');
-    document.getElementById('lobby-btn').style.setProperty('display', 'inline-block', 'important');
-    document.getElementById('wep-switch-btn').style.setProperty('display', 'inline-block', 'important');
-    initGame();
   };
 
   function showUpgradeChoices() {
